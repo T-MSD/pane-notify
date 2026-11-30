@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #   notify.sh process <exit-status> <seconds> <command>   (shell hooks)
-#   notify.sh claude|codex|opencode                       (agent hooks, JSON on stdin)
+#   notify.sh claude|codex|opencode|pi                    (agent hooks, JSON on stdin)
 #   notify.sh bar-refresh                                 (tmux hooks)
 #   notify.sh sidebar-toggle [client]                     (key binding)
 #   notify.sh sidebar                                     (runs inside the sidebar pane)
@@ -678,6 +678,7 @@ agent_label() {
     claude)   echo Claude ;;
     codex)    echo Codex ;;
     opencode) echo opencode ;;
+    pi)       echo Pi ;;
   esac
 }
 

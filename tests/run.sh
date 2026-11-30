@@ -81,6 +81,17 @@ opencode_plugin() {
       hooks.event({ event: { type: 'session.status', properties: { sessionID, status: { type } } } });
     $2"
 }
+pi_extension() {
+  local env=(TMUX= TMUX_PANE=)
+  [ -z "$1" ] || env=(TMUX="$(sock),1,0" TMUX_PANE="$(pane_of "$1")")
+  env "${env[@]}" node --input-type=module -e "
+    const { default: paneNotify } = await import('$ROOT/pi/pane-notify.js');
+    const handlers = {};
+    paneNotify({ on: (name, fn) => { handlers[name] = fn; } });
+    const ctx = { hasUI: true };
+    const emit = (name, event, c = ctx) => handlers[name](event, c);
+    $2"
+}
 toggle() { T run-shell "'$N' sidebar-toggle"; }
 count() { T show -gqv @pane_notify_count; }
 entries() { T show -g | grep -ac '^@pane_notify_entry_'; }
@@ -572,6 +583,34 @@ else
   expect "a failed session lookup still notifies" "$(entries)" 1
   opencode_plugin a:3 "await status('missing', 'busy'); await status('missing', 'idle');"
   expect "a lookup returning an error still notifies" "$(entries)" 2
+fi
+
+section "pi extension"
+if ! command -v jq >/dev/null; then
+  skipped "pi extension" "jq not installed"
+elif ! command -v node >/dev/null; then
+  skipped "pi extension" "node not installed"
+else
+  setup
+  pi_extension a:2 "await emit('agent_settled', { aborted: false });"
+  expect "a settled run adds a waiting entry" "$(T show -wqv -t a:2 @pane_notify) $(count)" "waiting 1"
+  expect "and names Pi" "$(T show -gv @pane_notify_entry_1 | field 3)" "Pi is waiting for input"
+  pi_extension a:3 "await emit('agent_settled', { aborted: true });"
+  expect "an aborted run is ignored" "$(entries)" 1
+  pi_extension a:3 "await emit('agent_settled', { aborted: false }, { hasUI: false });"
+  expect "a run without UI is ignored" "$(entries)" 1
+  pi_extension a:3 "await emit('ui_prompt_start', { reason: 'ui_prompt', kind: 'confirm', title: 'Run git push?' });"
+  expect "a UI prompt shows its title" "$(T show -gv @pane_notify_entry_2 | field 3)" "Run git push?"
+  pi_extension a:4 "await emit('ui_prompt_start', { reason: 'ui_prompt', kind: 'custom' });"
+  expect "a UI prompt without a title says Pi needs you" "$(T show -gv @pane_notify_entry_3 | field 3)" "Pi needs you"
+  pi_extension a:2 "const r = await emit('input', { text: 'hi', source: 'interactive' });
+    if (r?.action !== 'continue') process.exit(1);"
+  expect "input clears the window and passes the text on" "$? $(T show -wqv -t a:2 @pane_notify) $(count)" "0  2"
+  pi_extension a:3 "await emit('input', { text: 'hi', source: 'extension' });"
+  expect "input from an extension does not clear it" "$(T show -wqv -t a:3 @pane_notify) $(count)" "waiting 2"
+  setup
+  pi_extension "" "await emit('agent_settled', { aborted: false });"
+  expect "outside tmux it does nothing" "$? $(entries)" "0 0"
 fi
 
 section "lock"
