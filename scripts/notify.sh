@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #   notify.sh process <exit-status> <seconds> <command>   (shell hooks)
-#   notify.sh claude|codex|opencode                       (agent hooks, JSON on stdin)
+#   notify.sh claude|codex|opencode|pi                    (agent hooks, JSON on stdin)
 #   notify.sh bar-refresh                                 (tmux hooks)
 #   notify.sh sidebar-toggle [client]                     (key binding)
 #   notify.sh sidebar                                     (runs inside the sidebar pane)
@@ -482,14 +482,20 @@ sidebar_background() {
   fi
 }
 
-sidebar_reply() {
-  local colour="" old=$c_selected
-  if [ "$1" = da ]; then
-    [ -z "$BG_SEEN" ] || { BG_SEEN=""; return 0; }
-  else
-    colour="$(shade "$1")" || return 0
-    BG_SEEN=1
-  fi
+sidebar_bg_reply() {
+  local colour
+  colour="$(shade "$1")" || return 0
+  BG_SEEN=1
+  sidebar_selected_bg "$colour"
+}
+
+sidebar_da_reply() {
+  [ -z "$BG_SEEN" ] || { BG_SEEN=""; return 0; }
+  sidebar_selected_bg ""
+}
+
+sidebar_selected_bg() {
+  local colour=$1 old=$c_selected
   [ -n "$selected_auto" ] || return 0
   if [ -n "$colour" ]; then
     [ "$(tmux show-option -gqv @pane_notify_selected_bg)" = "$colour" ] ||
@@ -607,7 +613,7 @@ sidebar_decode() {
           A) echo up; return 0 ;;
           B) echo down; return 0 ;;
           I|O) echo redraw; return 0 ;;
-          '?'*c) echo "bg da"; return 0 ;;
+          '?'*c) echo da; return 0 ;;
           '<'*M)
             IFS=';' read -r b _ y <<<"${seq#<}"
             [ "$b" = 0 ] && { echo "click ${y%M}"; return 0; }
@@ -633,7 +639,8 @@ sidebar() {
       down) sidebar_move 1 ;;
       open) sidebar_open "$SEL" ;;
       remove) sidebar_remove "$SEL" ;;
-      bg\ *) sidebar_reply "${event#bg }" ;;
+      bg\ *) sidebar_bg_reply "${event#bg }" ;;
+      da) sidebar_da_reply ;;
       click\ *)
         i=${ROW_ENTRY[${event#click }]:-}
         [ -z "$i" ] || sidebar_open "$i"
@@ -678,6 +685,7 @@ agent_label() {
     claude)   echo Claude ;;
     codex)    echo Codex ;;
     opencode) echo opencode ;;
+    pi)       echo Pi ;;
   esac
 }
 

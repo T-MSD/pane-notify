@@ -65,11 +65,14 @@ section() { printf '\n%s\n' "$1"; }
 sock() { T display -p '#{socket_path}'; }
 pane_of() { T display -p -t "$1" '#{pane_id}'; }
 notify() { TMUX="$(sock),1,0" TMUX_PANE="$(pane_of "$1")" bash "$N" "${@:2}"; }
-opencode_plugin() {
+node_in() {
   local env=(TMUX= TMUX_PANE=)
   [ -z "$1" ] || env=(TMUX="$(sock),1,0" TMUX_PANE="$(pane_of "$1")")
-  env "${env[@]}" node --input-type=module -e "
-    const { PaneNotify } = await import('$ROOT/opencode/pane-notify.js');
+  env "${env[@]}" node --input-type=module -e "$2"
+}
+opencode_plugin() {
+  node_in "$1" "
+    const { PaneNotify } = await import('${OPENCODE_PLUGIN:-$ROOT/opencode/pane-notify.js}');
     const sessions = { child: { id: 'child', parentID: 's1' } };
     const client = { session: { get: async ({ path }) => {
       if (path.id === 'broken') throw new Error('unreachable');
@@ -79,6 +82,15 @@ opencode_plugin() {
     const hooks = await PaneNotify({ client });
     const status = (sessionID, type) =>
       hooks.event({ event: { type: 'session.status', properties: { sessionID, status: { type } } } });
+    $2"
+}
+pi_extension() {
+  node_in "$1" "
+    const { default: paneNotify } = await import('${PI_EXTENSION:-$ROOT/pi/pane-notify.js}');
+    const handlers = {};
+    paneNotify({ on: (name, fn) => { handlers[name] = fn; } });
+    const ctx = { hasUI: true };
+    const emit = (name, event, c = ctx) => handlers[name](event, c);
     $2"
 }
 toggle() { T run-shell "'$N' sidebar-toggle"; }
@@ -158,7 +170,7 @@ section "functions"
   expect "shade rejects other formats" "$(shade '#ffffff' || echo rejected)" rejected
   expect "decode: OSC 11 reply with ST" "$(printf '\e]11;rgb:2020/2424/2c2c\e\\' | sidebar_decode)" "bg rgb:2020/2424/2c2c"
   expect "decode: OSC 11 reply with BEL" "$(printf '\e]11;rgb:ff/ff/ff\aq' | { sidebar_decode; sidebar_decode; } | tr '\n' ' ')" "bg rgb:ff/ff/ff quit "
-  expect "decode: DA1 reply" "$(printf '\e[?1;2c' | sidebar_decode)" "bg da"
+  expect "decode: DA1 reply" "$(printf '\e[?1;2c' | sidebar_decode)" "da"
   expect "decode: other OSC replies are skipped" "$(printf '\e]10;rgb:0/0/0\aq' | sidebar_decode)" quit
   expect "decode: focus changes redraw" "$(printf '\e[I\e[O' | { sidebar_decode; sidebar_decode; } | tr '\n' ' ')" "redraw redraw "
   expect "decode: lone Esc keeps the key" "$(printf '\eq' | sidebar_decode)" quit
@@ -556,9 +568,12 @@ else
   opencode_plugin a:4 "await hooks.event({ event: { type: 'permission.updated', properties: {
     sessionID: 's1', type: 'bash', title: 'Run git push' } } });"
   expect "permission.updated shows the title" "$(T show -gv @pane_notify_entry_4 | field 4)" "Run git push"
+  opencode_plugin a:4 "await hooks.event({ event: { type: 'permission.asked', properties: {
+    sessionID: 's1', permission: 'bash', patterns: ['rm -rf dist'], title: 'ignored' } } });"
+  expect "permission.asked shows the patterns even with a title" "$(T show -gv @pane_notify_entry_5 | field 4)" "rm -rf dist"
   opencode_plugin a:3 "await hooks.event({ event: { type: 'question.asked', properties: {
     sessionID: 's1', questions: [{ question: 'Which database?', header: 'Database', options: [] }] } } });"
-  expect "question.asked shows the question" "$(T show -gv @pane_notify_entry_5 | field 3)" "Which database?"
+  expect "question.asked shows the question" "$(T show -gv @pane_notify_entry_6 | field 3)" "Which database?"
   opencode_plugin a:2 "await hooks['chat.message']({ sessionID: 's1' }, {});"
   expect "chat.message clears the window" "$(T show -wqv -t a:2 @pane_notify) $(count)" " 2"
   opencode_plugin a:3 "await hooks['chat.message']({ sessionID: 'child' }, {});"
@@ -572,6 +587,42 @@ else
   expect "a failed session lookup still notifies" "$(entries)" 1
   opencode_plugin a:3 "await status('missing', 'busy'); await status('missing', 'idle');"
   expect "a lookup returning an error still notifies" "$(entries)" 2
+  mkdir -p "$WORK/opencode-plugins"
+  ln -sf "$ROOT/opencode/pane-notify.js" "$WORK/opencode-plugins/"
+  OPENCODE_PLUGIN="$WORK/opencode-plugins/pane-notify.js" opencode_plugin a:4 "await status('s1', 'busy'); await status('s1', 'idle');"
+  expect "it works when installed as a symlink" "$(entries)" 3
+fi
+
+section "pi extension"
+if ! command -v jq >/dev/null; then
+  skipped "pi extension" "jq not installed"
+elif ! command -v node >/dev/null; then
+  skipped "pi extension" "node not installed"
+else
+  setup
+  pi_extension a:2 "await emit('agent_settled', { aborted: false });"
+  expect "a settled run adds a waiting entry" "$(T show -wqv -t a:2 @pane_notify) $(count)" "waiting 1"
+  expect "and names Pi" "$(T show -gv @pane_notify_entry_1 | field 3)" "Pi is waiting for input"
+  pi_extension a:3 "await emit('agent_settled', { aborted: true });"
+  expect "an aborted run is ignored" "$(entries)" 1
+  pi_extension a:3 "await emit('agent_settled', { aborted: false }, { hasUI: false });"
+  expect "a run without UI is ignored" "$(entries)" 1
+  pi_extension a:3 "await emit('ui_prompt_start', { reason: 'ui_prompt', kind: 'confirm', title: 'Run git push?' });"
+  expect "a UI prompt shows its title" "$(T show -gv @pane_notify_entry_2 | field 3)" "Run git push?"
+  pi_extension a:4 "await emit('ui_prompt_start', { reason: 'ui_prompt', kind: 'custom' });"
+  expect "a UI prompt without a title says Pi needs you" "$(T show -gv @pane_notify_entry_3 | field 3)" "Pi needs you"
+  pi_extension a:2 "const r = await emit('input', { text: 'hi', source: 'interactive' });
+    if (r?.action !== 'continue') process.exit(1);"
+  expect "input clears the window and passes the text on" "$? $(T show -wqv -t a:2 @pane_notify) $(count)" "0  2"
+  pi_extension a:3 "await emit('input', { text: 'hi', source: 'extension' });"
+  expect "input from an extension does not clear it" "$(T show -wqv -t a:3 @pane_notify) $(count)" "waiting 2"
+  setup
+  pi_extension "" "await emit('agent_settled', { aborted: false });"
+  expect "outside tmux it does nothing" "$? $(entries)" "0 0"
+  mkdir -p "$WORK/pi-extensions"
+  ln -sf "$ROOT/pi/pane-notify.js" "$WORK/pi-extensions/"
+  PI_EXTENSION="$WORK/pi-extensions/pane-notify.js" pi_extension a:2 "await emit('agent_settled', { aborted: false });"
+  expect "it works when installed as a symlink" "$(entries)" 1
 fi
 
 section "lock"

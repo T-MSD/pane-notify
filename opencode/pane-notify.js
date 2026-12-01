@@ -1,18 +1,6 @@
-import { spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { send as sendHook } from "../scripts/hook.js";
 
-const script = join(dirname(realpathSync(fileURLToPath(import.meta.url))), "..", "scripts", "notify.sh");
-
-function send(hook) {
-  try {
-    const child = spawn(script, ["opencode"], { stdio: ["pipe", "ignore", "ignore"] });
-    child.on("error", () => {});
-    child.stdin.on("error", () => {});
-    child.stdin.end(JSON.stringify(hook));
-  } catch {}
-}
+const send = (event) => sendHook("opencode", event);
 
 export const PaneNotify = async ({ client }) => {
   const busy = new Set();
@@ -37,11 +25,17 @@ export const PaneNotify = async ({ client }) => {
           }
           break;
         case "permission.asked":
+          send({
+            hook_event_name: "PermissionRequest",
+            tool_name: props.permission,
+            tool_input: { description: props.patterns?.join(", ") },
+          });
+          break;
         case "permission.updated":
           send({
             hook_event_name: "PermissionRequest",
-            tool_name: props.permission ?? props.type,
-            tool_input: { description: props.title ?? props.patterns?.join(", ") },
+            tool_name: props.type,
+            tool_input: { description: props.title },
           });
           break;
         case "question.asked":

@@ -4,7 +4,7 @@ Know when something in another tmux window needs you.
 
 When a long-running command finishes, or a coding agent
 ([Claude Code](https://claude.com/claude-code), [Codex CLI](https://developers.openai.com/codex),
-[opencode](https://opencode.ai))
+[opencode](https://opencode.ai), [Pi](https://github.com/earendil-works/pi))
 stops to wait for input or permission, pane-notify:
 
 - puts a coloured **badge** (●) on that window in the status bar: green when a
@@ -23,7 +23,7 @@ clear as soon as you open the window.
 - tmux 3.2 or later. In zoomed windows the sidebar floats above the zoomed
   pane on tmux 3.8+; on older versions it stays hidden until you unzoom.
 - bash 3.2 or later (for the scripts; your shell can be zsh or bash).
-- `jq`, for the Claude Code and Codex CLI hooks and the opencode plugin.
+- `jq`, for the Claude Code and Codex CLI hooks and the opencode and Pi plugins.
 
 ## Install
 
@@ -116,6 +116,26 @@ turn (`session.status` going from busy to idle), asks for permission
 (`permission.asked`, or `permission.updated` on older opencode) or asks a
 question (`question.asked`), and clears the window when you send a prompt
 (`chat.message`). Subagents finishing or starting are ignored.
+
+### Pi
+
+Link the extension into Pi's global extension directory:
+
+```sh
+mkdir -p ~/.pi/agent/extensions
+ln -s ~/.tmux/plugins/pane-notify/pi/pane-notify.js ~/.pi/agent/extensions/
+```
+
+Then restart Pi or run `/reload`.
+
+Pi has to run inside tmux. The extension notifies when a run settles
+(`agent_settled`; runs you abort with Escape are ignored) and when an extension
+waits for you in a dialog (`ui_prompt_start`, e.g. a permission gate's
+confirm), and clears the window when you send a prompt (`input`). Pi running
+without a UI (`pi -p`, RPC) never notifies.
+
+Pi's example `notify.ts` extension sends its own desktop notifications. Remove
+it, or set `@pane-notify-desktop off`, to avoid getting two.
 
 ## Usage
 
