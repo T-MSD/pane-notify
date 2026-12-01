@@ -1,17 +1,11 @@
-import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const script = join(dirname(realpathSync(fileURLToPath(import.meta.url))), "..", "scripts", "notify.sh");
+const shared = import(pathToFileURL(join(dirname(realpathSync(fileURLToPath(import.meta.url))), "..", "scripts", "hook.js")).href);
 
-function send(hook) {
-  try {
-    const child = spawn(script, ["pi"], { stdio: ["pipe", "ignore", "ignore"] });
-    child.on("error", () => {});
-    child.stdin.on("error", () => {});
-    child.stdin.end(JSON.stringify(hook));
-  } catch {}
+function send(event) {
+  shared.then((m) => m.send("pi", event), () => {});
 }
 
 export default function paneNotify(pi) {
