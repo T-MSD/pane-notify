@@ -1,12 +1,6 @@
-import { realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { send as sendHook } from "../scripts/hook.js";
 
-const shared = import(pathToFileURL(join(dirname(realpathSync(fileURLToPath(import.meta.url))), "..", "scripts", "hook.js")).href);
-
-function send(event) {
-  shared.then((m) => m.send("pi", event), () => {});
-}
+const send = (event) => sendHook("pi", event);
 
 export default function paneNotify(pi) {
   pi.on("agent_settled", async (event, ctx) => {

@@ -72,7 +72,7 @@ node_in() {
 }
 opencode_plugin() {
   node_in "$1" "
-    const { PaneNotify } = await import('$ROOT/opencode/pane-notify.js');
+    const { PaneNotify } = await import('${OPENCODE_PLUGIN:-$ROOT/opencode/pane-notify.js}');
     const sessions = { child: { id: 'child', parentID: 's1' } };
     const client = { session: { get: async ({ path }) => {
       if (path.id === 'broken') throw new Error('unreachable');
@@ -587,6 +587,10 @@ else
   expect "a failed session lookup still notifies" "$(entries)" 1
   opencode_plugin a:3 "await status('missing', 'busy'); await status('missing', 'idle');"
   expect "a lookup returning an error still notifies" "$(entries)" 2
+  mkdir -p "$WORK/opencode-plugins"
+  ln -sf "$ROOT/opencode/pane-notify.js" "$WORK/opencode-plugins/"
+  OPENCODE_PLUGIN="$WORK/opencode-plugins/pane-notify.js" opencode_plugin a:4 "await status('s1', 'busy'); await status('s1', 'idle');"
+  expect "it works when installed as a symlink" "$(entries)" 3
 fi
 
 section "pi extension"
