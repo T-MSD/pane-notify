@@ -67,7 +67,14 @@ Shells that were already open need to be restarted (`exec zsh`, `exec bash`).
 | Variable | Default | |
 |---|---|---|
 | `PANE_NOTIFY_MIN_SECONDS` | `10` | Only commands that ran at least this long notify. |
-| `PANE_NOTIFY_IGNORE` | editors, pagers, `ssh`, `top`, … | Programs that never notify. Wrappers such as `sudo -u user`, `env X=1` and `command` are looked through. |
+| `PANE_NOTIFY_IGNORE` | see below | Programs that never notify. Setting it replaces the default list; `PANE_NOTIFY_IGNORE=()` ignores nothing. Wrappers such as `sudo -u user`, `env X=1`, `command` and `noglob` are looked through. |
+
+The default ignore list is `vi vim nvim less more man ssh mosh tmux top htop
+btop claude fzf lazygit tig watch tail`. To add a program, copy it:
+
+```sh
+PANE_NOTIFY_IGNORE=(vi vim nvim less more man ssh mosh tmux top htop btop claude fzf lazygit tig watch tail k9s)
+```
 
 Commands stopped with Ctrl-C or Ctrl-Z never notify.
 

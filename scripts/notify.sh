@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-#   notify.sh process <exit-status> <seconds> <command>   (shell hooks)
+#   notify.sh process <exit-status> <seconds> <command> [--ignore <program>...]
+#                                                         (shell hooks)
 #   notify.sh claude|codex|opencode|pi                    (agent hooks, JSON on stdin)
 #   notify.sh bar-refresh                                 (tmux hooks)
 #   notify.sh sidebar-toggle [client]                     (key binding)
@@ -12,6 +13,7 @@ self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]
 ENTRY_PREFIX=@pane_notify_entry_
 SEP=$'\xe2\x90\x9f'
 TEXT_MAX=300
+IGNORE_DEFAULT=(vi vim nvim less more man ssh mosh tmux top htop btop claude fzf lazygit tig watch tail)
 
 opt() {
   local value
@@ -27,6 +29,39 @@ utf8_locale() {
     esac
   done
   locale -a 2>/dev/null | grep -i -m1 -E '^(C|en_US)\.utf-?8$'
+}
+
+first_word() {
+  local word wrapper="" skip=0
+  local -a words=()
+  read -ra words <<<"$1"
+  for word in "${words[@]}"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case $word in
+      sudo|env|command|builtin|exec|nocorrect|noglob|nohup|time) wrapper=$word ;;
+      [A-Za-z_]*=*) ;;
+      -*)
+        case $wrapper:$word in
+          sudo:-[CDghpRrTUu]|sudo:--chdir|sudo:--close-from|sudo:--command-timeout|sudo:--group|sudo:--host|\
+          sudo:--other-user|sudo:--prompt|sudo:--role|sudo:--type|sudo:--user|\
+          env:-[CPSu]|env:--chdir|env:--split-string|env:--unset|exec:-a) skip=1 ;;
+        esac
+        ;;
+      *) printf '%s' "$word"; return 0 ;;
+    esac
+  done
+}
+
+should_notify() {
+  local exit_status=$1 first ignored
+  case $exit_status in 130|148) return 1 ;; esac
+  first="$(first_word "$2")"
+  shift 2
+  if [ "${1:-}" = --ignore ]; then shift; else set -- "${IGNORE_DEFAULT[@]}"; fi
+  for ignored in "$@"; do
+    [ "$first" != "$ignored" ] || return 1
+  done
+  return 0
 }
 
 human_duration() {
@@ -721,6 +756,9 @@ main() {
   if [ "${1:-}" = process ] || [ -n "$label" ]; then
     [ -n "${TMUX_PANE:-}" ] || return 0
     pane=$TMUX_PANE
+  fi
+  if [ "${1:-}" = process ]; then
+    should_notify "$2" "$4" "${@:5}" || return 0
   fi
   locale_name="$(utf8_locale)"
   [ -z "$locale_name" ] || export LC_ALL="$locale_name"

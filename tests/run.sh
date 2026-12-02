@@ -155,6 +155,17 @@ section "functions"
   expect "wrap splits on words" "$(wrap 'one two three four' 9 | tr '\n' '|')" "one two|three|four|"
   expect "wrap splits long words" "$(wrap 'abcdefghijkl' 5 | tr '\n' '|')" "abcde|fghij|kl|"
   expect "human_duration" "$(human_duration 59) $(human_duration 61) $(human_duration 3700)" "59s 1m01s 1h01m"
+  verdict() { should_notify "$@" && echo notify || echo silent; }
+  expect "a command notifies" "$(verdict 0 'make all')" notify
+  expect "a failing command notifies" "$(verdict 2 'make all')" notify
+  expect "Ctrl-C and Ctrl-Z are silent" "$(verdict 130 make) $(verdict 148 make)" "silent silent"
+  expect "the default list ignores editors" "$(verdict 0 'vim notes.md')" silent
+  expect "ignored behind env and assignments" "$(verdict 0 'X=1 env Y=2 sleep 2.5' --ignore sleep)" silent
+  expect "ignored behind options with values" "$(verdict 0 'env -u HOME sleep 2.5' --ignore sleep)" silent
+  expect "ignored behind sudo -u" "$(verdict 0 'sudo -u root vim /etc/hosts')" silent
+  expect "ignored behind zsh's precommand modifiers" "$(verdict 0 'noglob nocorrect vim *')" silent
+  expect "--ignore replaces the default list" "$(verdict 0 'vim notes.md' --ignore sleep)" notify
+  expect "a bare --ignore ignores nothing" "$(verdict 0 'vim notes.md' --ignore)" notify
   expect "decode: R redraws" "$(printf 'R' | sidebar_decode)" redraw
   expect "sgr background hex" "$(sgr '#303030' bg | od -An -c | tr -d ' \n')" '033[48;2;48;48;48m'
   expect "sgr background name" "$(sgr brightred bg | od -An -c | tr -d ' \n')" '033[101m'
@@ -717,6 +728,7 @@ shell_case() {
 
 newest_field() { T show -gv "@pane_notify_entry_$(T show -gv @pane_notify_seq)" | field "$1"; }
 
+
 section "bash hook: existing DEBUG trap"
 expect "an existing DEBUG trap is kept, after ours" \
   "$(TMUX=x TMUX_PANE=%0 bash --norc --noprofile -c "trap 'seen=\"a b\"' DEBUG; source '$ROOT/pane-notify.bash'; eval \"\$PROMPT_COMMAND\"; trap -p DEBUG" 2>/dev/null | tail -1)" \
@@ -741,8 +753,6 @@ for sh in zsh bash; do
   expect "with its exit status" "$(newest_field 3 | sed 's/ after.*//')" "failed (3)"
   shell_case "a short command is silent" "true" silent
   shell_case "an ignored program is silent" "sleep 2.5" silent
-  shell_case "ignored behind env and assignments" "X=1 env Y=2 sleep 2.5" silent
-  shell_case "ignored behind options with values" "env -u HOME sleep 2.5" silent
 done
 
 pass="$(grep -c pass "$RESULTS")" fail="$(grep -c fail "$RESULTS")" skip="$(grep -c skip "$RESULTS")"
