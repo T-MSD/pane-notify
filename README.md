@@ -23,7 +23,7 @@ clear as soon as you open the window.
 - tmux 3.2 or later. In zoomed windows the sidebar floats above the zoomed
   pane on tmux 3.8+; on older versions it stays hidden until you unzoom.
 - bash 3.2 or later (for the scripts; your shell can be zsh or bash).
-- `jq`, for the Claude Code and Codex CLI hooks and the opencode and Pi plugins.
+- `jq`, for the Claude Code and Codex CLI hooks.
 
 ## Install
 
@@ -67,7 +67,14 @@ Shells that were already open need to be restarted (`exec zsh`, `exec bash`).
 | Variable | Default | |
 |---|---|---|
 | `PANE_NOTIFY_MIN_SECONDS` | `10` | Only commands that ran at least this long notify. |
-| `PANE_NOTIFY_IGNORE` | editors, pagers, `ssh`, `top`, … | Programs that never notify. Wrappers such as `sudo -u user`, `env X=1` and `command` are looked through. |
+| `PANE_NOTIFY_IGNORE` | see below | Programs that never notify. Setting it replaces the default list; `PANE_NOTIFY_IGNORE=()` ignores nothing. Wrappers such as `sudo -u user`, `env X=1`, `command` and `noglob` are looked through. |
+
+The default ignore list is `vi vim nvim less more man ssh mosh tmux top htop
+btop claude fzf lazygit tig watch tail`. To add a program, copy it:
+
+```sh
+PANE_NOTIFY_IGNORE=(vi vim nvim less more man ssh mosh tmux top htop btop claude fzf lazygit tig watch tail k9s)
+```
 
 Commands stopped with Ctrl-C or Ctrl-Z never notify.
 
@@ -195,11 +202,11 @@ colour (`red`, `brightblack`, `colour208`, `#ff5050`) or a format such as
 | `@pane-notify-desktop-protocol` | `osc9` | `osc9`, `osc777` or `osc99`. |
 | `@pane-notify-when-visible` | `off` | `on` notifies even for the window you are looking at. |
 | `@pane-notify-rename` | `off` | `on` names windows running Claude Code or Pi after the session name. See [Window names](#window-names). |
-| `@pane-notify-rename-command` | `^([0-9]+\.[0-9]+\.[0-9]+\|claude)$` | Regex matching Claude's process name. |
-| `@pane-notify-rename-fallback` | tmux's default | Window name format for every other pane. |
-| `@pane-notify-rename-placeholder` | `claude` | Name while the Claude session is unnamed. |
+| `@pane-notify-rename-claude-command` | `^([0-9]+\.[0-9]+\.[0-9]+\|claude)$` | Regex matching Claude's process name. |
+| `@pane-notify-rename-claude-placeholder` | `claude` | Name while the Claude session is unnamed. |
 | `@pane-notify-rename-pi-command` | `^(pi\|node)$` | Regex matching Pi's process name. Only used when the title also starts with `π - `. |
 | `@pane-notify-rename-pi-placeholder` | `pi` | Name while the Pi session is unnamed. |
+| `@pane-notify-rename-fallback` | tmux's default | Window name format for every other pane. |
 | `@pane-notify-rename-max` | `0` | Truncate the session name to this many characters; `0` for no limit. |
 
 Example:
@@ -218,7 +225,7 @@ named after the Claude session: the name set with `/rename`, or restored with
 `--resume` or `--continue`. Claude puts it in the terminal title behind one
 status mark (`✳ name`, or `◐`/`◑` while busy outside tmux); the mark is
 dropped. An unnamed session, whose title is `Claude Code`, is named
-`@pane-notify-rename-placeholder`. Other windows are named by
+`@pane-notify-rename-claude-placeholder`. Other windows are named by
 `@pane-notify-rename-fallback`, which defaults to tmux's own format.
 
 In ASCII-only mode Claude marks the title with `*` or `>` instead. Those marks
@@ -239,8 +246,8 @@ directory name before its last ` - ` ends up in the window name.
 This turns on `automatic-rename` and replaces `automatic-rename-format`
 globally. Windows you named yourself (`rename-window`, `new-window -n`) keep
 their name. Claude's binary is named after its version (e.g. `2.1.325`), which
-is what the default `@pane-notify-rename-command` matches. Pi's process shows
-up as `pi` or as `node`, which is what the default
+is what the default `@pane-notify-rename-claude-command` matches. Pi's process
+shows up as `pi` or as `node`, which is what the default
 `@pane-notify-rename-pi-command` matches.
 
 The rename options are placed inside a tmux format, so a `,` and a `}` in their
@@ -248,8 +255,8 @@ value must be written as `#,` and `#}` unless they are inside a `#{…}`. This
 matters for regex counts such as `{2}`:
 
 ```tmux
-set -g @pane-notify-rename-placeholder 'claude#, unnamed'
-set -g @pane-notify-rename-command '^([0-9]+\.[0-9]+\.[0-9]{1#,3#}|claude)$'
+set -g @pane-notify-rename-claude-placeholder 'claude#, unnamed'
+set -g @pane-notify-rename-claude-command '^([0-9]+\.[0-9]+\.[0-9]{1#,3#}|claude)$'
 ```
 
 ## Status bar
@@ -311,11 +318,11 @@ With `osc777` and `osc99` the window name is sent as the title.
 - **No desktop notification:** your terminal may not support the protocol, it
   was focused (`@pane-notify-desktop always` to test), the terminal lacks
   notification permission, or Do Not Disturb / Focus is on.
-- **Nothing from Claude Code, Codex or opencode:** check that `jq` is installed
-  and the agent is running inside tmux. For Codex, check `/hooks` lists the
-  hooks as trusted. For opencode, check the link in
-  `~/.config/opencode/plugins/` resolves; a server started outside tmux and
-  reached with `opencode attach` cannot notify.
+- **Nothing from Claude Code, Codex or opencode:** check that the agent is
+  running inside tmux, and for Claude Code and Codex that `jq` is installed.
+  For Codex, check `/hooks` lists the hooks as trusted. For opencode, check the
+  link in `~/.config/opencode/plugins/` resolves; a server started outside tmux
+  and reached with `opencode attach` cannot notify.
 
 ## Development
 
@@ -324,9 +331,9 @@ tests/run.sh
 ```
 
 The tests start private tmux servers (`tmux -L`), so they never touch yours.
-They need zsh, jq and node for the shell, agent hook and opencode plugin
-sections, which are skipped otherwise. CI runs them on tmux 3.2a, 3.4 and the
-latest release, plus `shellcheck`.
+They need zsh, jq and node for the shell, Claude Code and Codex hook, and
+opencode plugin and Pi extension sections, which are skipped otherwise. CI runs
+them on tmux 3.2a, 3.4 and the latest release, plus `shellcheck`.
 
 ## License
 

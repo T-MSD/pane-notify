@@ -102,6 +102,7 @@ drawn() { T capture-pane -p -t "$1" | grep -ac '●'; }
 client_window() { T list-clients -F '#{window_name}'; }
 SEP=$'\xe2\x90\x9f'
 field() { awk -F "$SEP" -v n="$1" '{ print $n }'; }
+newest_field() { T show -gv "@pane_notify_entry_$(T show -gv @pane_notify_seq)" | field "$1"; }
 sidebar_kind() { T list-panes -t a:0 -F '#{@pane_notify_sidebar}#{?pane_floating_flag,1,0}' | grep -c "^$1\$"; }
 lockdir() { echo "${TMPDIR:-/tmp}/pane-notify-$(id -u)-$(T display -p '#{pid}').lock"; }
 settle_kind() {
@@ -155,6 +156,17 @@ section "functions"
   expect "wrap splits on words" "$(wrap 'one two three four' 9 | tr '\n' '|')" "one two|three|four|"
   expect "wrap splits long words" "$(wrap 'abcdefghijkl' 5 | tr '\n' '|')" "abcde|fghij|kl|"
   expect "human_duration" "$(human_duration 59) $(human_duration 61) $(human_duration 3700)" "59s 1m01s 1h01m"
+  verdict() { should_notify "$@" && echo notify || echo silent; }
+  expect "a command notifies" "$(verdict 0 'make all')" notify
+  expect "a failing command notifies" "$(verdict 2 'make all')" notify
+  expect "Ctrl-C and Ctrl-Z are silent" "$(verdict 130 make) $(verdict 148 make)" "silent silent"
+  expect "the default list ignores editors" "$(verdict 0 'vim notes.md')" silent
+  expect "ignored behind env and assignments" "$(verdict 0 'X=1 env Y=2 sleep 2.5' --ignore sleep)" silent
+  expect "ignored behind options with values" "$(verdict 0 'env -u HOME sleep 2.5' --ignore sleep)" silent
+  expect "ignored behind sudo -u" "$(verdict 0 'sudo -u root vim /etc/hosts')" silent
+  expect "ignored behind zsh's precommand modifiers" "$(verdict 0 'noglob nocorrect vim *')" silent
+  expect "--ignore replaces the default list" "$(verdict 0 'vim notes.md' --ignore sleep)" notify
+  expect "a bare --ignore ignores nothing" "$(verdict 0 'vim notes.md' --ignore)" notify
   expect "decode: R redraws" "$(printf 'R' | sidebar_decode)" redraw
   expect "sgr background hex" "$(sgr '#303030' bg | od -An -c | tr -d ' \n')" '033[48;2;48;48;48m'
   expect "sgr background name" "$(sgr brightred bg | od -An -c | tr -d ' \n')" '033[101m'
@@ -243,7 +255,7 @@ section "window names"
 : > "$WORK/agent"
 named() { echo >> "$WORK/agent"; T send-keys -t a:7 x; T display -p -t "$1" '#W'; }
 rename_setup() {
-  setup "@pane-notify-rename on" "@pane-notify-rename-command '^tail\$'" "$@"
+  setup "@pane-notify-rename on" "@pane-notify-rename-claude-command '^tail\$'" "$@"
   T new-window -d -t a:6 "exec tail -f '$WORK/agent'" \; new-window -d -t a:7 'exec cat'
 }
 title_is() { T select-pane -t a:6 -T "$2"; expect "$1" "$(eventually 'named a:6' "$3")" "$3"; }
@@ -257,18 +269,18 @@ title_is "unnamed session shows the placeholder" $'\xe2\x9c\xb3 Claude Code' cla
 title_is "title not set yet shows the placeholder" "$(T display -p '#{host}')" claude
 expect "other windows keep the command name" "$(eventually 'named a:7' cat)" cat
 
-rename_setup "@pane-notify-rename-max 3" "@pane-notify-rename-placeholder 'a#,b'"
+rename_setup "@pane-notify-rename-max 3" "@pane-notify-rename-claude-placeholder 'a#,b'"
 title_is "max truncates the session title" $'\xe2\x9c\xb3 fix the login bug' fix
 title_is "#, in an option value is a comma" $'\xe2\x9c\xb3 Claude Code' 'a,b'
 
-rename_setup "@pane-notify-rename-command '^t{1#,2#}ail\$'"
+rename_setup "@pane-notify-rename-claude-command '^t{1#,2#}ail\$'"
 title_is "#, and #} in the command regex" $'\xe2\x9c\xb3 fix the login bug' 'fix the login bug'
 
 # Pi with the default command regex. Pi is a node script, which tmux sees as
 # node, so a:6 is a plain node process.
 PI=$'\xcf\x80'
 pi_setup() {
-  setup "@pane-notify-rename on" "@pane-notify-rename-command '^none\$'" "$@"
+  setup "@pane-notify-rename on" "@pane-notify-rename-claude-command '^none\$'" "$@"
   T new-window -d -t a:6 "exec node -e 'process.stdin.resume()'" \; new-window -d -t a:7 'exec cat'
 }
 pi_named() { T send-keys -t a:6 x; T display -p -t a:6 '#W'; }
@@ -601,10 +613,25 @@ else
   skipped "Codex CLI hooks" "jq not installed"
 fi
 
+section "agent events"
+setup
+notify a:2 pi waiting
+expect "waiting adds a waiting entry" "$(T show -wqv -t a:2 @pane_notify) $(count)" "waiting 1"
+expect "and names the agent" "$(newest_field 3)" "Pi is waiting for input"
+notify a:3 opencode asking "Which database?"
+expect "asking shows the message" "$(newest_field 3)" "Which database?"
+notify a:4 pi asking
+expect "asking without a message says the agent needs you" "$(newest_field 3)" "Pi needs you"
+notify a:4 opencode approval "git push"
+expect "approval asks for approval" "$(newest_field 3)" "opencode needs your approval"
+expect "approval shows the detail" "$(newest_field 4)" "git push"
+notify a:2 pi resumed
+expect "resumed clears the window" "$(T show -wqv -t a:2 @pane_notify) $(count)" " 2"
+notify a:2 pi nope
+expect "an unknown event is ignored" "$(count)" 2
+
 section "opencode plugin"
-if ! command -v jq >/dev/null; then
-  skipped "opencode plugin" "jq not installed"
-elif ! command -v node >/dev/null; then
+if ! command -v node >/dev/null; then
   skipped "opencode plugin" "node not installed"
 else
   setup
@@ -648,9 +675,7 @@ else
 fi
 
 section "pi extension"
-if ! command -v jq >/dev/null; then
-  skipped "pi extension" "jq not installed"
-elif ! command -v node >/dev/null; then
+if ! command -v node >/dev/null; then
   skipped "pi extension" "node not installed"
 else
   setup
@@ -715,8 +740,6 @@ shell_case() {
   expect "$desc" "$([ "$(T show -gqv @pane_notify_seq)" != "$seq_before" ] && echo notified || echo silent)" "$want"
 }
 
-newest_field() { T show -gv "@pane_notify_entry_$(T show -gv @pane_notify_seq)" | field "$1"; }
-
 section "bash hook: existing DEBUG trap"
 expect "an existing DEBUG trap is kept, after ours" \
   "$(TMUX=x TMUX_PANE=%0 bash --norc --noprofile -c "trap 'seen=\"a b\"' DEBUG; source '$ROOT/pane-notify.bash'; eval \"\$PROMPT_COMMAND\"; trap -p DEBUG" 2>/dev/null | tail -1)" \
@@ -741,8 +764,6 @@ for sh in zsh bash; do
   expect "with its exit status" "$(newest_field 3 | sed 's/ after.*//')" "failed (3)"
   shell_case "a short command is silent" "true" silent
   shell_case "an ignored program is silent" "sleep 2.5" silent
-  shell_case "ignored behind env and assignments" "X=1 env Y=2 sleep 2.5" silent
-  shell_case "ignored behind options with values" "env -u HOME sleep 2.5" silent
 done
 
 pass="$(grep -c pass "$RESULTS")" fail="$(grep -c fail "$RESULTS")" skip="$(grep -c skip "$RESULTS")"
