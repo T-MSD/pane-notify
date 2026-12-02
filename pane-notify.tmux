@@ -20,6 +20,15 @@
 #   @pane-notify-desktop                      unfocused | always | off
 #   @pane-notify-desktop-protocol             osc9 | osc777 | osc99
 #   @pane-notify-when-visible                 on = notify even when watching
+#   @pane-notify-rename                       on = name windows running Claude Code
+#                                             after its session title (off)
+#   @pane-notify-rename-command               regex for Claude's process name
+#   @pane-notify-rename-fallback              window name format for other panes
+#   @pane-notify-rename-placeholder           name while the session is unnamed (claude)
+#   @pane-notify-rename-max                   truncate the session title to N characters
+#                                             (0 = no limit)
+#   In a rename option value, a comma or } outside #{...} must be written as
+#   #, or #} (e.g. a{2#} in a regex)
 
 get_opt() {
   local value
@@ -75,6 +84,27 @@ if [ "$(get_opt @pane-notify-auto-format on)" = on ]; then
   done
   v="$(tmux show-option -gv status-right)"
   case $v in *@pane-notify-status*) ;; *) tmux set-option -g status-right "#{E:@pane-notify-status}$v" ;; esac
+fi
+
+# Claude Code sets the terminal title to its session name (/rename, --resume),
+# or to "Claude Code" while the session is unnamed, behind one status mark
+# (✳, or ◐/◑ while busy outside tmux). Until it sets one, the title is the
+# host name. Its binary is named after its version (e.g. 2.1.325).
+if [ "$(get_opt @pane-notify-rename off)" = on ]; then
+  command_re="$(get_opt @pane-notify-rename-command '^([0-9]+\.[0-9]+\.[0-9]+|claude)$')"
+  fallback="$(get_opt @pane-notify-rename-fallback '#{?pane_in_mode,[tmux],#{pane_current_command}}#{?pane_dead,[dead],}')"
+  placeholder="$(get_opt @pane-notify-rename-placeholder claude)"
+  max="$(get_opt @pane-notify-rename-max 0)"
+  strip=$'s/^(\xe2\x9c\xb3|\xe2\x97\x90|\xe2\x97\x91) //'
+  if [ "$max" -gt 0 ] 2>/dev/null; then
+    title="#{=${max};${strip}:pane_title}"
+  else
+    title="#{${strip}:pane_title}"
+  fi
+  unnamed="#{||:#{||:#{==:#{pane_title},#{host}},#{==:#{pane_title},#{host_short}}},#{==:#{${strip}:pane_title},Claude Code}}"
+  title="#{?${unnamed},${placeholder},${title}}"
+  tmux set-option -gw automatic-rename on
+  tmux set-option -gw automatic-rename-format "#{?#{m/r:${command_re},#{pane_current_command}},${title},${fallback}}"
 fi
 
 here="$(cd "$(dirname "$0")" && pwd)"

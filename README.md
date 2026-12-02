@@ -194,6 +194,11 @@ colour (`red`, `brightblack`, `colour208`, `#ff5050`) or a format such as
 | `@pane-notify-desktop` | `unfocused` | `unfocused`, `always` or `off`. |
 | `@pane-notify-desktop-protocol` | `osc9` | `osc9`, `osc777` or `osc99`. |
 | `@pane-notify-when-visible` | `off` | `on` notifies even for the window you are looking at. |
+| `@pane-notify-rename` | `off` | `on` names windows running Claude Code after its session title. See [Window names](#window-names). |
+| `@pane-notify-rename-command` | `^([0-9]+\.[0-9]+\.[0-9]+\|claude)$` | Regex matching Claude's process name. |
+| `@pane-notify-rename-fallback` | tmux's default | Window name format for every other pane. |
+| `@pane-notify-rename-placeholder` | `claude` | Name while the Claude session is unnamed. |
+| `@pane-notify-rename-max` | `0` | Truncate the session title to this many characters; `0` for no limit. |
 
 Example:
 
@@ -202,6 +207,34 @@ set -g @pane-notify-color-waiting '#{@my_accent}'
 set -g @pane-notify-icon-status '󰂚  '     # Nerd Font bell
 set -g @pane-notify-desktop-protocol osc777
 run-shell ~/.tmux/plugins/pane-notify/pane-notify.tmux
+```
+
+## Window names
+
+With `@pane-notify-rename on`, a window whose active pane runs Claude Code is
+named after the Claude session: the name set with `/rename`, or restored with
+`--resume` or `--continue`. Claude puts it in the terminal title behind one
+status mark (`✳ name`, or `◐`/`◑` while busy outside tmux); the mark is
+dropped. An unnamed session, whose title is `Claude Code`, is named
+`@pane-notify-rename-placeholder`. Other windows are named by
+`@pane-notify-rename-fallback`, which defaults to tmux's own format.
+
+In ASCII-only mode Claude marks the title with `*` or `>` instead. Those marks
+are kept in the window name, since a session name can start with them too, and
+an unnamed session (`* Claude Code`) does not get the placeholder.
+
+This turns on `automatic-rename` and replaces `automatic-rename-format`
+globally. Windows you named yourself (`rename-window`, `new-window -n`) keep
+their name. Claude's binary is named after its version (e.g. `2.1.325`), which
+is what the default `@pane-notify-rename-command` matches.
+
+The rename options are placed inside a tmux format, so a `,` and a `}` in their
+value must be written as `#,` and `#}` unless they are inside a `#{…}`. This
+matters for regex counts such as `{2}`:
+
+```tmux
+set -g @pane-notify-rename-placeholder 'claude#, unnamed'
+set -g @pane-notify-rename-command '^([0-9]+\.[0-9]+\.[0-9]{1#,3#}|claude)$'
 ```
 
 ## Status bar

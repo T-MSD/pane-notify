@@ -235,6 +235,34 @@ expect "follow hooks installed" "$missing" ""
 setup "@pane-notify-auto-format off" "@pane-notify-key off"
 expect "auto-format off leaves status-right alone" "$(T show -gv status-right | grep -c '@pane-notify-status')" 0
 expect "key off binds nothing" "$(T list-keys -T prefix a 2>/dev/null | grep -c sidebar-toggle)" 0
+expect "rename off leaves automatic-rename-format alone" \
+  "$(T show -gwv automatic-rename-format | grep -c pane_title)" 0
+
+section "window names"
+# tmux renames a window only after output in it, so each check prints first.
+: > "$WORK/agent"
+named() { echo >> "$WORK/agent"; T send-keys -t a:7 x; T display -p -t "$1" '#W'; }
+rename_setup() {
+  setup "@pane-notify-rename on" "@pane-notify-rename-command '^tail\$'" "$@"
+  T new-window -d -t a:6 "exec tail -f '$WORK/agent'" \; new-window -d -t a:7 'exec cat'
+}
+title_is() { T select-pane -t a:6 -T "$2"; expect "$1" "$(eventually 'named a:6' "$3")" "$3"; }
+
+rename_setup
+title_is "agent window takes the session title" $'\xe2\x9c\xb3 fix the login bug' 'fix the login bug'
+title_is "busy mark is dropped" $'\xe2\x97\x90 fix the login bug' 'fix the login bug'
+title_is "a first word that is not a mark is kept" '* draft notes' '* draft notes'
+title_is "a first word in another script is kept" $'\xe6\x97\xa5\xe6\x9c\xac trip' $'\xe6\x97\xa5\xe6\x9c\xac trip'
+title_is "unnamed session shows the placeholder" $'\xe2\x9c\xb3 Claude Code' claude
+title_is "title not set yet shows the placeholder" "$(T display -p '#{host}')" claude
+expect "other windows keep the command name" "$(eventually 'named a:7' cat)" cat
+
+rename_setup "@pane-notify-rename-max 3" "@pane-notify-rename-placeholder 'a#,b'"
+title_is "max truncates the session title" $'\xe2\x9c\xb3 fix the login bug' fix
+title_is "#, in an option value is a comma" $'\xe2\x9c\xb3 Claude Code' 'a,b'
+
+rename_setup "@pane-notify-rename-command '^t{1#,2#}ail\$'"
+title_is "#, and #} in the command regex" $'\xe2\x9c\xb3 fix the login bug' 'fix the login bug'
 
 section "entries"
 setup
