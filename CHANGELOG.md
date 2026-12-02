@@ -21,6 +21,8 @@ First release.
 - opencode plugin: notifies when a session finishes a turn, asks for
   permission (`permission.asked`, or `permission.updated` on older opencode)
   or asks a question, clears the window on a prompt, and ignores subagents.
+- Window names: `@pane-notify-rename on` names windows running Claude Code
+  after the session title.
 - Pi extension: notifies when a run settles or an extension dialog waits for
   the user, clears the window on a prompt, and ignores aborted runs and Pi
   without a UI.

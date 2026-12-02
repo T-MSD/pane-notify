@@ -194,6 +194,11 @@ colour (`red`, `brightblack`, `colour208`, `#ff5050`) or a format such as
 | `@pane-notify-desktop` | `unfocused` | `unfocused`, `always` or `off`. |
 | `@pane-notify-desktop-protocol` | `osc9` | `osc9`, `osc777` or `osc99`. |
 | `@pane-notify-when-visible` | `off` | `on` notifies even for the window you are looking at. |
+| `@pane-notify-rename` | `off` | `on` names windows running Claude Code after its session title. See [Window names](#window-names). |
+| `@pane-notify-rename-command` | `^([0-9]+\.[0-9]+\.[0-9]+\|claude)$` | Regex matching Claude's process name. |
+| `@pane-notify-rename-fallback` | tmux's default | Window name format for every other pane. |
+| `@pane-notify-rename-placeholder` | `claude` | Name while Claude has no session title yet. |
+| `@pane-notify-rename-max` | `0` | Truncate the name to this many characters; `0` for no limit. |
 
 Example:
 
@@ -203,6 +208,19 @@ set -g @pane-notify-icon-status '󰂚  '     # Nerd Font bell
 set -g @pane-notify-desktop-protocol osc777
 run-shell ~/.tmux/plugins/pane-notify/pane-notify.tmux
 ```
+
+## Window names
+
+With `@pane-notify-rename on`, a window whose active pane runs Claude Code is
+named after the Claude session: the name set with `/rename`, or restored with
+`--resume` or `--continue`. Claude puts it in the terminal title behind a
+status glyph (`✳ name`); the glyph is dropped. Other windows are named by
+`@pane-notify-rename-fallback`, which defaults to tmux's own format.
+
+This turns on `automatic-rename` and replaces `automatic-rename-format`
+globally. Windows you named yourself (`rename-window`, `new-window -n`) keep
+their name. Claude's binary is named after its version (e.g. `2.1.325`), which
+is what the default `@pane-notify-rename-command` matches.
 
 ## Status bar
 

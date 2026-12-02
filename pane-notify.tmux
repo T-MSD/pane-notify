@@ -20,6 +20,12 @@
 #   @pane-notify-desktop                      unfocused | always | off
 #   @pane-notify-desktop-protocol             osc9 | osc777 | osc99
 #   @pane-notify-when-visible                 on = notify even when watching
+#   @pane-notify-rename                       on = name windows running Claude Code
+#                                             after its session title (off)
+#   @pane-notify-rename-command               regex for Claude's process name
+#   @pane-notify-rename-fallback              window name format for other panes
+#   @pane-notify-rename-placeholder           name while Claude has no title (claude)
+#   @pane-notify-rename-max                   truncate the name to N characters (0 = no limit)
 
 get_opt() {
   local value
@@ -75,6 +81,25 @@ if [ "$(get_opt @pane-notify-auto-format on)" = on ]; then
   done
   v="$(tmux show-option -gv status-right)"
   case $v in *@pane-notify-status*) ;; *) tmux set-option -g status-right "#{E:@pane-notify-status}$v" ;; esac
+fi
+
+# Claude Code sets the terminal title to its session name (/rename, --resume)
+# prefixed by a status glyph ("✳ name"), or to the host name before it has one.
+# Its binary is named after its version (e.g. 2.1.325).
+if [ "$(get_opt @pane-notify-rename off)" = on ]; then
+  command_re="$(get_opt @pane-notify-rename-command '^([0-9]+\.[0-9]+\.[0-9]+|claude)$')"
+  fallback="$(get_opt @pane-notify-rename-fallback '#{?pane_in_mode,[tmux],#{pane_current_command}}#{?pane_dead,[dead],}')"
+  placeholder="$(get_opt @pane-notify-rename-placeholder claude)"
+  max="$(get_opt @pane-notify-rename-max 0)"
+  strip='s/^[^A-Za-z0-9 ]+ //'
+  if [ "$max" -gt 0 ] 2>/dev/null; then
+    title="#{=${max};${strip}:pane_title}"
+  else
+    title="#{${strip}:pane_title}"
+  fi
+  title="#{?#{||:#{==:#{pane_title},#{host}},#{==:#{pane_title},#{host_short}}},${placeholder},${title}}"
+  tmux set-option -gw automatic-rename on
+  tmux set-option -gw automatic-rename-format "#{?#{m/r:${command_re},#{pane_current_command}},${title},${fallback}}"
 fi
 
 here="$(cd "$(dirname "$0")" && pwd)"

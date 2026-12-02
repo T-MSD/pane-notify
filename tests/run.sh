@@ -235,6 +235,26 @@ expect "follow hooks installed" "$missing" ""
 setup "@pane-notify-auto-format off" "@pane-notify-key off"
 expect "auto-format off leaves status-right alone" "$(T show -gv status-right | grep -c '@pane-notify-status')" 0
 expect "key off binds nothing" "$(T list-keys -T prefix a 2>/dev/null | grep -c sidebar-toggle)" 0
+expect "rename off leaves automatic-rename-format alone" \
+  "$(T show -gwv automatic-rename-format | grep -c pane_title)" 0
+
+section "window names"
+# tmux renames a window only after output in it, so each check prints first.
+named() { echo >> "$WORK/agent"; T send-keys -t a:8 x; T display -p -t "$1" '#W'; }
+: > "$WORK/agent"
+setup "@pane-notify-rename on" "@pane-notify-rename-command '^tail\$'"
+T new-window -d -t a:6 "exec tail -f '$WORK/agent'" \; new-window -d -t a:7 "exec tail -f '$WORK/agent'" \
+  \; new-window -d -t a:8 'exec cat'
+T select-pane -t a:6 -T $'\xe2\x9c\xb3 fix the login bug'
+T select-pane -t a:7 -T "$(T display -p '#{host}')"
+expect "agent window takes the session title" "$(eventually 'named a:6' 'fix the login bug')" 'fix the login bug'
+expect "agent window without a title shows the placeholder" "$(eventually 'named a:7' claude)" claude
+expect "other windows keep the command name" "$(eventually 'named a:8' cat)" cat
+
+setup "@pane-notify-rename on" "@pane-notify-rename-command '^tail\$'" "@pane-notify-rename-max 3"
+T new-window -d -t a:6 "exec tail -f '$WORK/agent'" \; new-window -d -t a:8 'exec cat'
+T select-pane -t a:6 -T $'\xe2\x9c\xb3 fix the login bug'
+expect "max truncates the title" "$(eventually 'named a:6' fix)" fix
 
 section "entries"
 setup
