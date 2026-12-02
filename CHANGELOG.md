@@ -15,8 +15,8 @@ First release.
 - Floating sidebar in zoomed windows on tmux 3.8+.
 - Closing the sidebar restores the widths of the window's columns.
 - Desktop notifications over OSC 9, OSC 777 or OSC 99.
-- Window names: `@pane-notify-rename on` names windows running Claude Code
-  after the session title.
+- Window names: `@pane-notify-rename on` names windows running Claude Code or
+  Pi after the session name.
 - Claude Code hooks shipped as a Claude Code plugin.
 - Codex CLI hooks (`Stop`, `PermissionRequest`, `UserPromptSubmit`), with an
   example `~/.codex/hooks.json`.

@@ -264,6 +264,19 @@ title_is "#, in an option value is a comma" $'\xe2\x9c\xb3 Claude Code' 'a,b'
 rename_setup "@pane-notify-rename-command '^t{1#,2#}ail\$'"
 title_is "#, and #} in the command regex" $'\xe2\x9c\xb3 fix the login bug' 'fix the login bug'
 
+PI=$'\xcf\x80'
+rename_setup "@pane-notify-rename-command '^none\$'" "@pane-notify-rename-pi-command '^tail\$'"
+title_is "Pi window takes the session name" "$PI - fix the login bug - pane-notify" 'fix the login bug'
+title_is "a Pi session name with dashes is kept" "$PI - api - v2 - pane-notify" 'api - v2'
+title_is "unnamed Pi session shows the placeholder" "$PI - pane-notify" pi
+title_is "Pi title not set yet shows the placeholder" "$(T display -p '#{host}')" pi
+expect "other windows keep the command name with Pi" "$(eventually 'named a:7' cat)" cat
+
+rename_setup "@pane-notify-rename-command '^none\$'" "@pane-notify-rename-pi-command '^tail\$'" \
+  "@pane-notify-rename-max 3" "@pane-notify-rename-pi-placeholder 'p#,i'"
+title_is "max truncates the Pi session name" "$PI - fix the login bug - pane-notify" fix
+title_is "#, in the Pi placeholder is a comma" "$PI - pane-notify" 'p,i'
+
 section "entries"
 setup
 notify a:0 process 0 12 visible
