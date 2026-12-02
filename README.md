@@ -194,11 +194,13 @@ colour (`red`, `brightblack`, `colour208`, `#ff5050`) or a format such as
 | `@pane-notify-desktop` | `unfocused` | `unfocused`, `always` or `off`. |
 | `@pane-notify-desktop-protocol` | `osc9` | `osc9`, `osc777` or `osc99`. |
 | `@pane-notify-when-visible` | `off` | `on` notifies even for the window you are looking at. |
-| `@pane-notify-rename` | `off` | `on` names windows running Claude Code after its session title. See [Window names](#window-names). |
+| `@pane-notify-rename` | `off` | `on` names windows running Claude Code or Pi after the session name. See [Window names](#window-names). |
 | `@pane-notify-rename-command` | `^([0-9]+\.[0-9]+\.[0-9]+\|claude)$` | Regex matching Claude's process name. |
 | `@pane-notify-rename-fallback` | tmux's default | Window name format for every other pane. |
 | `@pane-notify-rename-placeholder` | `claude` | Name while the Claude session is unnamed. |
-| `@pane-notify-rename-max` | `0` | Truncate the session title to this many characters; `0` for no limit. |
+| `@pane-notify-rename-pi-command` | `^(pi\|node)$` | Regex matching Pi's process name. Only used when the title also starts with `π - `. |
+| `@pane-notify-rename-pi-placeholder` | `pi` | Name while the Pi session is unnamed. |
+| `@pane-notify-rename-max` | `0` | Truncate the session name to this many characters; `0` for no limit. |
 
 Example:
 
@@ -223,10 +225,23 @@ In ASCII-only mode Claude marks the title with `*` or `>` instead. Those marks
 are kept in the window name, since a session name can start with them too, and
 an unnamed session (`* Claude Code`) does not get the placeholder.
 
+A window whose active pane runs Pi is named after the Pi session: the name set
+with `/name` or `--name`. Pi sets the title to `π - <name> - <directory>`;
+the name is what lies between the first and the last ` - `. An unnamed
+session, whose title is `π - <directory>`, is named
+`@pane-notify-rename-pi-placeholder`. A pane whose title does not start with
+`π - ` is named by `@pane-notify-rename-fallback`: Pi before it sets its title,
+a title an extension set with `ctx.ui.setTitle()`, or any other `node` process.
+An extension title that starts with `π - ` and contains another ` - ` is read as
+a session name. In a directory whose name contains ` - `, the part of the
+directory name before its last ` - ` ends up in the window name.
+
 This turns on `automatic-rename` and replaces `automatic-rename-format`
 globally. Windows you named yourself (`rename-window`, `new-window -n`) keep
 their name. Claude's binary is named after its version (e.g. `2.1.325`), which
-is what the default `@pane-notify-rename-command` matches.
+is what the default `@pane-notify-rename-command` matches. Pi's process shows
+up as `pi` or as `node`, which is what the default
+`@pane-notify-rename-pi-command` matches.
 
 The rename options are placed inside a tmux format, so a `,` and a `}` in their
 value must be written as `#,` and `#}` unless they are inside a `#{…}`. This

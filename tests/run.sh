@@ -264,6 +264,32 @@ title_is "#, in an option value is a comma" $'\xe2\x9c\xb3 Claude Code' 'a,b'
 rename_setup "@pane-notify-rename-command '^t{1#,2#}ail\$'"
 title_is "#, and #} in the command regex" $'\xe2\x9c\xb3 fix the login bug' 'fix the login bug'
 
+# Pi with the default command regex. Pi is a node script, which tmux sees as
+# node, so a:6 is a plain node process.
+PI=$'\xcf\x80'
+pi_setup() {
+  setup "@pane-notify-rename on" "@pane-notify-rename-command '^none\$'" "$@"
+  T new-window -d -t a:6 "exec node -e 'process.stdin.resume()'" \; new-window -d -t a:7 'exec cat'
+}
+pi_named() { T send-keys -t a:6 x; T display -p -t a:6 '#W'; }
+pi_title_is() { T select-pane -t a:6 -T "$2"; expect "$1" "$(eventually pi_named "$3")" "$3"; }
+
+if command -v node >/dev/null; then
+  pi_setup
+  pi_title_is "Pi window takes the session name" "$PI - fix the login bug - pane-notify" 'fix the login bug'
+  pi_title_is "a Pi session name with dashes is kept" "$PI - api - v2 - pane-notify" 'api - v2'
+  pi_title_is "unnamed Pi session shows the placeholder" "$PI - pane-notify" pi
+  pi_title_is "a node process without a Pi title keeps the command name" "$(T display -p '#{host}')" node
+  pi_title_is "an extension title without the Pi mark keeps the command name" 'working on it' node
+  expect "other windows keep the command name with Pi" "$(eventually 'named a:7' cat)" cat
+
+  pi_setup "@pane-notify-rename-max 3" "@pane-notify-rename-pi-placeholder 'p#,i'"
+  pi_title_is "max truncates the Pi session name" "$PI - fix the login bug - pane-notify" fix
+  pi_title_is "#, in the Pi placeholder is a comma" "$PI - pane-notify" 'p,i'
+else
+  skipped "Pi window names" "node not installed"
+fi
+
 section "entries"
 setup
 notify a:0 process 0 12 visible
