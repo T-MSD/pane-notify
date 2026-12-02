@@ -202,11 +202,11 @@ colour (`red`, `brightblack`, `colour208`, `#ff5050`) or a format such as
 | `@pane-notify-desktop-protocol` | `osc9` | `osc9`, `osc777` or `osc99`. |
 | `@pane-notify-when-visible` | `off` | `on` notifies even for the window you are looking at. |
 | `@pane-notify-rename` | `off` | `on` names windows running Claude Code or Pi after the session name. See [Window names](#window-names). |
-| `@pane-notify-rename-command` | `^([0-9]+\.[0-9]+\.[0-9]+\|claude)$` | Regex matching Claude's process name. |
-| `@pane-notify-rename-fallback` | tmux's default | Window name format for every other pane. |
-| `@pane-notify-rename-placeholder` | `claude` | Name while the Claude session is unnamed. |
+| `@pane-notify-rename-claude-command` | `^([0-9]+\.[0-9]+\.[0-9]+\|claude)$` | Regex matching Claude's process name. |
+| `@pane-notify-rename-claude-placeholder` | `claude` | Name while the Claude session is unnamed. |
 | `@pane-notify-rename-pi-command` | `^(pi\|node)$` | Regex matching Pi's process name. Only used when the title also starts with `π - `. |
 | `@pane-notify-rename-pi-placeholder` | `pi` | Name while the Pi session is unnamed. |
+| `@pane-notify-rename-fallback` | tmux's default | Window name format for every other pane. |
 | `@pane-notify-rename-max` | `0` | Truncate the session name to this many characters; `0` for no limit. |
 
 Example:
@@ -225,7 +225,7 @@ named after the Claude session: the name set with `/rename`, or restored with
 `--resume` or `--continue`. Claude puts it in the terminal title behind one
 status mark (`✳ name`, or `◐`/`◑` while busy outside tmux); the mark is
 dropped. An unnamed session, whose title is `Claude Code`, is named
-`@pane-notify-rename-placeholder`. Other windows are named by
+`@pane-notify-rename-claude-placeholder`. Other windows are named by
 `@pane-notify-rename-fallback`, which defaults to tmux's own format.
 
 In ASCII-only mode Claude marks the title with `*` or `>` instead. Those marks
@@ -246,7 +246,7 @@ directory name before its last ` - ` ends up in the window name.
 This turns on `automatic-rename` and replaces `automatic-rename-format`
 globally. Windows you named yourself (`rename-window`, `new-window -n`) keep
 their name. Claude's binary is named after its version (e.g. `2.1.325`), which
-is what the default `@pane-notify-rename-command` matches. Pi's process shows
+is what the default `@pane-notify-rename-claude-command` matches. Pi's process shows
 up as `pi` or as `node`, which is what the default
 `@pane-notify-rename-pi-command` matches.
 
@@ -255,8 +255,8 @@ value must be written as `#,` and `#}` unless they are inside a `#{…}`. This
 matters for regex counts such as `{2}`:
 
 ```tmux
-set -g @pane-notify-rename-placeholder 'claude#, unnamed'
-set -g @pane-notify-rename-command '^([0-9]+\.[0-9]+\.[0-9]{1#,3#}|claude)$'
+set -g @pane-notify-rename-claude-placeholder 'claude#, unnamed'
+set -g @pane-notify-rename-claude-command '^([0-9]+\.[0-9]+\.[0-9]{1#,3#}|claude)$'
 ```
 
 ## Status bar

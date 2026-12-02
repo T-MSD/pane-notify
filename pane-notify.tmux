@@ -22,11 +22,11 @@
 #   @pane-notify-when-visible                 on = notify even when watching
 #   @pane-notify-rename                       on = name windows running Claude Code
 #                                             or Pi after the session name (off)
-#   @pane-notify-rename-command               regex for Claude's process name
 #   @pane-notify-rename-fallback              window name format for other panes
-#   @pane-notify-rename-placeholder           name while the Claude session is unnamed (claude)
-#   @pane-notify-rename-pi-command            regex for Pi's process name (^(pi|node)$)
-#   @pane-notify-rename-pi-placeholder        name while the Pi session is unnamed (pi)
+#   @pane-notify-rename-<agent>-command       regex for the agent's process name
+#                                             (claude: version or claude; pi: ^(pi|node)$)
+#   @pane-notify-rename-<agent>-placeholder   name while the agent's session is unnamed
+#                                             (claude, pi)
 #   @pane-notify-rename-max                   truncate the session name to N characters
 #                                             (0 = no limit)
 #   In a rename option value, a comma or } outside #{...} must be written as
@@ -88,36 +88,59 @@ if [ "$(get_opt @pane-notify-auto-format on)" = on ]; then
   case $v in *@pane-notify-status*) ;; *) tmux set-option -g status-right "#{E:@pane-notify-status}$v" ;; esac
 fi
 
+# A title rule prints two tmux formats: one that is true when the pane runs
+# the agent, and the window name for that pane. The first rule that matches
+# names the window; @pane-notify-rename-fallback names the others.
+title_rules=(claude pi)
+
+title_of() {
+  if [ "$max" -gt 0 ] 2>/dev/null; then
+    printf '#{=%s;%s:pane_title}' "$max" "$1"
+  else
+    printf '#{%s:pane_title}' "$1"
+  fi
+}
+
 # Claude Code sets the terminal title to its session name (/rename, --resume),
 # or to "Claude Code" while the session is unnamed, behind one status mark
 # (✳, or ◐/◑ while busy outside tmux). Until it sets one, the title is the
 # host name. Its binary is named after its version (e.g. 2.1.325).
+title_rule_claude() {
+  local command_re placeholder strip unnamed
+  command_re="$(get_opt @pane-notify-rename-claude-command '^([0-9]+\.[0-9]+\.[0-9]+|claude)$')"
+  placeholder="$(get_opt @pane-notify-rename-claude-placeholder claude)"
+  strip=$'s/^(\xe2\x9c\xb3|\xe2\x97\x90|\xe2\x97\x91) //'
+  unnamed="#{||:#{||:#{==:#{pane_title},#{host}},#{==:#{pane_title},#{host_short}}},#{==:#{${strip}:pane_title},Claude Code}}"
+  printf '%s\n' "#{m/r:${command_re},#{pane_current_command}}"
+  printf '%s\n' "#{?${unnamed},${placeholder},$(title_of "$strip")}"
+}
+
 # Pi sets the title to "π - <session name> - <cwd basename>", or to
 # "π - <cwd basename>" while the session is unnamed (/name, --name). Its
 # process shows up as pi or as node, so a pane is only treated as Pi when its
 # title also starts with "π - "; a plain node process keeps the fallback.
+title_rule_pi() {
+  local command_re placeholder mark=$'\xcf\x80'
+  command_re="$(get_opt @pane-notify-rename-pi-command '^(pi|node)$')"
+  placeholder="$(get_opt @pane-notify-rename-pi-placeholder pi)"
+  printf '%s\n' "#{&&:#{m/r:${command_re},#{pane_current_command}},#{m/r:^${mark} - ,#{pane_title}}}"
+  printf '%s\n' "#{?#{m/r:^${mark} - .* - ,#{pane_title}},$(title_of "s/^${mark} - (.*) - .*\$/\\1/"),${placeholder}}"
+}
+
+rename_format() {
+  local format=$1 i match name
+  for ((i = ${#title_rules[@]} - 1; i >= 0; i--)); do
+    { IFS= read -r match; IFS= read -r name; } < <("title_rule_${title_rules[i]}")
+    format="#{?${match},${name},${format}}"
+  done
+  printf '%s' "$format"
+}
+
 if [ "$(get_opt @pane-notify-rename off)" = on ]; then
-  command_re="$(get_opt @pane-notify-rename-command '^([0-9]+\.[0-9]+\.[0-9]+|claude)$')"
-  fallback="$(get_opt @pane-notify-rename-fallback '#{?pane_in_mode,[tmux],#{pane_current_command}}#{?pane_dead,[dead],}')"
-  placeholder="$(get_opt @pane-notify-rename-placeholder claude)"
-  pi_command_re="$(get_opt @pane-notify-rename-pi-command '^(pi|node)$')"
-  pi_placeholder="$(get_opt @pane-notify-rename-pi-placeholder pi)"
   max="$(get_opt @pane-notify-rename-max 0)"
-  title_of() {
-    if [ "$max" -gt 0 ] 2>/dev/null; then
-      printf '#{=%s;%s:pane_title}' "$max" "$1"
-    else
-      printf '#{%s:pane_title}' "$1"
-    fi
-  }
-  strip=$'s/^(\xe2\x9c\xb3|\xe2\x97\x90|\xe2\x97\x91) //'
-  unnamed="#{||:#{||:#{==:#{pane_title},#{host}},#{==:#{pane_title},#{host_short}}},#{==:#{${strip}:pane_title},Claude Code}}"
-  title="#{?${unnamed},${placeholder},$(title_of "$strip")}"
-  pi_mark=$'\xcf\x80'
-  pi_title="#{?#{m/r:^${pi_mark} - .* - ,#{pane_title}},$(title_of "s/^${pi_mark} - (.*) - .*\$/\\1/"),${pi_placeholder}}"
-  is_pi="#{&&:#{m/r:${pi_command_re},#{pane_current_command}},#{m/r:^${pi_mark} - ,#{pane_title}}}"
   tmux set-option -gw automatic-rename on
-  tmux set-option -gw automatic-rename-format "#{?#{m/r:${command_re},#{pane_current_command}},${title},#{?${is_pi},${pi_title},${fallback}}}"
+  tmux set-option -gw automatic-rename-format "$(rename_format \
+    "$(get_opt @pane-notify-rename-fallback '#{?pane_in_mode,[tmux],#{pane_current_command}}#{?pane_dead,[dead],}')")"
 fi
 
 here="$(cd "$(dirname "$0")" && pwd)"

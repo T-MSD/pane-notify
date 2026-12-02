@@ -255,7 +255,7 @@ section "window names"
 : > "$WORK/agent"
 named() { echo >> "$WORK/agent"; T send-keys -t a:7 x; T display -p -t "$1" '#W'; }
 rename_setup() {
-  setup "@pane-notify-rename on" "@pane-notify-rename-command '^tail\$'" "$@"
+  setup "@pane-notify-rename on" "@pane-notify-rename-claude-command '^tail\$'" "$@"
   T new-window -d -t a:6 "exec tail -f '$WORK/agent'" \; new-window -d -t a:7 'exec cat'
 }
 title_is() { T select-pane -t a:6 -T "$2"; expect "$1" "$(eventually 'named a:6' "$3")" "$3"; }
@@ -269,18 +269,18 @@ title_is "unnamed session shows the placeholder" $'\xe2\x9c\xb3 Claude Code' cla
 title_is "title not set yet shows the placeholder" "$(T display -p '#{host}')" claude
 expect "other windows keep the command name" "$(eventually 'named a:7' cat)" cat
 
-rename_setup "@pane-notify-rename-max 3" "@pane-notify-rename-placeholder 'a#,b'"
+rename_setup "@pane-notify-rename-max 3" "@pane-notify-rename-claude-placeholder 'a#,b'"
 title_is "max truncates the session title" $'\xe2\x9c\xb3 fix the login bug' fix
 title_is "#, in an option value is a comma" $'\xe2\x9c\xb3 Claude Code' 'a,b'
 
-rename_setup "@pane-notify-rename-command '^t{1#,2#}ail\$'"
+rename_setup "@pane-notify-rename-claude-command '^t{1#,2#}ail\$'"
 title_is "#, and #} in the command regex" $'\xe2\x9c\xb3 fix the login bug' 'fix the login bug'
 
 # Pi with the default command regex. Pi is a node script, which tmux sees as
 # node, so a:6 is a plain node process.
 PI=$'\xcf\x80'
 pi_setup() {
-  setup "@pane-notify-rename on" "@pane-notify-rename-command '^none\$'" "$@"
+  setup "@pane-notify-rename on" "@pane-notify-rename-claude-command '^none\$'" "$@"
   T new-window -d -t a:6 "exec node -e 'process.stdin.resume()'" \; new-window -d -t a:7 'exec cat'
 }
 pi_named() { T send-keys -t a:6 x; T display -p -t a:6 '#W'; }
