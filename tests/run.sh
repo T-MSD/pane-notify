@@ -240,21 +240,26 @@ expect "rename off leaves automatic-rename-format alone" \
 
 section "window names"
 # tmux renames a window only after output in it, so each check prints first.
-named() { echo >> "$WORK/agent"; T send-keys -t a:8 x; T display -p -t "$1" '#W'; }
 : > "$WORK/agent"
-setup "@pane-notify-rename on" "@pane-notify-rename-command '^tail\$'"
-T new-window -d -t a:6 "exec tail -f '$WORK/agent'" \; new-window -d -t a:7 "exec tail -f '$WORK/agent'" \
-  \; new-window -d -t a:8 'exec cat'
-T select-pane -t a:6 -T $'\xe2\x9c\xb3 fix the login bug'
-T select-pane -t a:7 -T "$(T display -p '#{host}')"
-expect "agent window takes the session title" "$(eventually 'named a:6' 'fix the login bug')" 'fix the login bug'
-expect "agent window without a title shows the placeholder" "$(eventually 'named a:7' claude)" claude
-expect "other windows keep the command name" "$(eventually 'named a:8' cat)" cat
+named() { echo >> "$WORK/agent"; T send-keys -t a:7 x; T display -p -t "$1" '#W'; }
+rename_setup() {
+  setup "@pane-notify-rename on" "@pane-notify-rename-command '^tail\$'" "$@"
+  T new-window -d -t a:6 "exec tail -f '$WORK/agent'" \; new-window -d -t a:7 'exec cat'
+}
+title_is() { T select-pane -t a:6 -T "$2"; expect "$1" "$(eventually 'named a:6' "$3")" "$3"; }
 
-setup "@pane-notify-rename on" "@pane-notify-rename-command '^tail\$'" "@pane-notify-rename-max 3"
-T new-window -d -t a:6 "exec tail -f '$WORK/agent'" \; new-window -d -t a:8 'exec cat'
-T select-pane -t a:6 -T $'\xe2\x9c\xb3 fix the login bug'
-expect "max truncates the title" "$(eventually 'named a:6' fix)" fix
+rename_setup
+title_is "agent window takes the session title" $'\xe2\x9c\xb3 fix the login bug' 'fix the login bug'
+title_is "busy mark is dropped" $'\xe2\x97\x90 fix the login bug' 'fix the login bug'
+title_is "a first word that is not a mark is kept" '* draft notes' '* draft notes'
+title_is "a first word in another script is kept" $'\xe6\x97\xa5\xe6\x9c\xac trip' $'\xe6\x97\xa5\xe6\x9c\xac trip'
+title_is "unnamed session shows the placeholder" $'\xe2\x9c\xb3 Claude Code' claude
+title_is "title not set yet shows the placeholder" "$(T display -p '#{host}')" claude
+expect "other windows keep the command name" "$(eventually 'named a:7' cat)" cat
+
+rename_setup "@pane-notify-rename-max 3" "@pane-notify-rename-placeholder 'a#,b'"
+title_is "max truncates the session title" $'\xe2\x9c\xb3 fix the login bug' fix
+title_is "#, in an option value is a comma" $'\xe2\x9c\xb3 Claude Code' 'a,b'
 
 section "entries"
 setup
