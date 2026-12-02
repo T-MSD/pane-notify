@@ -23,7 +23,7 @@ clear as soon as you open the window.
 - tmux 3.2 or later. In zoomed windows the sidebar floats above the zoomed
   pane on tmux 3.8+; on older versions it stays hidden until you unzoom.
 - bash 3.2 or later (for the scripts; your shell can be zsh or bash).
-- `jq`, for the Claude Code and Codex CLI hooks and the opencode and Pi plugins.
+- `jq`, for the Claude Code and Codex CLI hooks.
 
 ## Install
 
@@ -318,8 +318,9 @@ With `osc777` and `osc99` the window name is sent as the title.
 - **No desktop notification:** your terminal may not support the protocol, it
   was focused (`@pane-notify-desktop always` to test), the terminal lacks
   notification permission, or Do Not Disturb / Focus is on.
-- **Nothing from Claude Code, Codex or opencode:** check that `jq` is installed
-  and the agent is running inside tmux. For Codex, check `/hooks` lists the
+- **Nothing from Claude Code, Codex or opencode:** check that the agent is
+  running inside tmux, and for Claude Code and Codex that `jq` is installed.
+  For Codex, check `/hooks` lists the
   hooks as trusted. For opencode, check the link in
   `~/.config/opencode/plugins/` resolves; a server started outside tmux and
   reached with `opencode attach` cannot notify.
@@ -331,8 +332,8 @@ tests/run.sh
 ```
 
 The tests start private tmux servers (`tmux -L`), so they never touch yours.
-They need zsh, jq and node for the shell, agent hook and opencode plugin
-sections, which are skipped otherwise. CI runs them on tmux 3.2a, 3.4 and the
+They need zsh, jq and node for the shell, Claude Code and Codex hook, and
+opencode and Pi plugin sections, which are skipped otherwise. CI runs them on tmux 3.2a, 3.4 and the
 latest release, plus `shellcheck`.
 
 ## License

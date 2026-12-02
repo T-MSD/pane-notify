@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 #   notify.sh process <exit-status> <seconds> <command> [--ignore <program>...]
 #                                                         (shell hooks)
-#   notify.sh claude|codex|opencode|pi                    (agent hooks, JSON on stdin)
+#   notify.sh claude|codex                                (agent hooks, JSON on stdin)
+#   notify.sh claude|codex|opencode|pi <event> [<text>]   (agent hooks; event is
+#                                                         waiting, asking, approval
+#                                                         or resumed)
 #   notify.sh bar-refresh                                 (tmux hooks)
 #   notify.sh sidebar-toggle [client]                     (key binding)
 #   notify.sh sidebar                                     (runs inside the sidebar pane)
@@ -725,27 +728,36 @@ agent_label() {
 }
 
 agent_event() {
-  local label=$1 input event message
-  command -v jq >/dev/null || return 0
-  input="$(cat)"
-  event="$(jq -r '.hook_event_name // empty' <<<"$input")"
-  case "$event" in
-    Stop)
+  local label=$1 text=${3:-}
+  case $2 in
+    waiting)
       notify waiting "$label is waiting for input" ""
       ;;
-    Notification)
-      message="$(jq -r '.message // empty' <<<"$input")"
-      notify waiting "${message:-$label needs you}" ""
+    asking)
+      notify waiting "${text:-$label needs you}" ""
       ;;
-    PermissionRequest)
-      message="$(jq -r '.tool_input.description? // .tool_name // empty' <<<"$input")"
-      notify waiting "$label needs your approval" "$message"
+    approval)
+      notify waiting "$label needs your approval" "$text"
       ;;
-    UserPromptSubmit)
+    resumed)
       if [ -n "$(tmux show-option -gqv @pane_notify_count)" ]; then
         with_lock forget "$(tmux display-message -p -t "$pane" '#{window_id}')"
       fi
       ;;
+  esac
+}
+
+agent_json() {
+  local label=$1 input
+  command -v jq >/dev/null || return 0
+  input="$(cat)"
+  case "$(jq -r '.hook_event_name // empty' <<<"$input")" in
+    Stop) agent_event "$label" waiting ;;
+    Notification) agent_event "$label" asking "$(jq -r '.message // empty' <<<"$input")" ;;
+    PermissionRequest)
+      agent_event "$label" approval "$(jq -r '.tool_input.description? // .tool_name // empty' <<<"$input")"
+      ;;
+    UserPromptSubmit) agent_event "$label" resumed ;;
   esac
 }
 
@@ -783,7 +795,12 @@ main() {
       sidebar
       ;;
     *)
-      [ -z "$label" ] || agent_event "$label"
+      [ -n "$label" ] || return 0
+      if [ $# -ge 2 ]; then
+        agent_event "$label" "$2" "${3:-}"
+      else
+        agent_json "$label"
+      fi
       ;;
   esac
 }

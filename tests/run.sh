@@ -102,6 +102,7 @@ drawn() { T capture-pane -p -t "$1" | grep -ac '●'; }
 client_window() { T list-clients -F '#{window_name}'; }
 SEP=$'\xe2\x90\x9f'
 field() { awk -F "$SEP" -v n="$1" '{ print $n }'; }
+newest_field() { T show -gv "@pane_notify_entry_$(T show -gv @pane_notify_seq)" | field "$1"; }
 sidebar_kind() { T list-panes -t a:0 -F '#{@pane_notify_sidebar}#{?pane_floating_flag,1,0}' | grep -c "^$1\$"; }
 lockdir() { echo "${TMPDIR:-/tmp}/pane-notify-$(id -u)-$(T display -p '#{pid}').lock"; }
 settle_kind() {
@@ -612,10 +613,25 @@ else
   skipped "Codex CLI hooks" "jq not installed"
 fi
 
+section "agent events"
+setup
+notify a:2 pi waiting
+expect "waiting adds a waiting entry" "$(T show -wqv -t a:2 @pane_notify) $(count)" "waiting 1"
+expect "and names the agent" "$(newest_field 3)" "Pi is waiting for input"
+notify a:3 opencode asking "Which database?"
+expect "asking shows the message" "$(newest_field 3)" "Which database?"
+notify a:4 pi asking
+expect "asking without a message says the agent needs you" "$(newest_field 3)" "Pi needs you"
+notify a:4 opencode approval "git push"
+expect "approval asks for approval" "$(newest_field 3)" "opencode needs your approval"
+expect "approval shows the detail" "$(newest_field 4)" "git push"
+notify a:2 pi resumed
+expect "resumed clears the window" "$(T show -wqv -t a:2 @pane_notify) $(count)" " 2"
+notify a:2 pi nope
+expect "an unknown event is ignored" "$(count)" 2
+
 section "opencode plugin"
-if ! command -v jq >/dev/null; then
-  skipped "opencode plugin" "jq not installed"
-elif ! command -v node >/dev/null; then
+if ! command -v node >/dev/null; then
   skipped "opencode plugin" "node not installed"
 else
   setup
@@ -659,9 +675,7 @@ else
 fi
 
 section "pi extension"
-if ! command -v jq >/dev/null; then
-  skipped "pi extension" "jq not installed"
-elif ! command -v node >/dev/null; then
+if ! command -v node >/dev/null; then
   skipped "pi extension" "node not installed"
 else
   setup
@@ -725,8 +739,6 @@ shell_case() {
   sleep 0.8
   expect "$desc" "$([ "$(T show -gqv @pane_notify_seq)" != "$seq_before" ] && echo notified || echo silent)" "$want"
 }
-
-newest_field() { T show -gv "@pane_notify_entry_$(T show -gv @pane_notify_seq)" | field "$1"; }
 
 
 section "bash hook: existing DEBUG trap"
