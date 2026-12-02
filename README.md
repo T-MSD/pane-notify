@@ -246,8 +246,8 @@ directory name before its last ` - ` ends up in the window name.
 This turns on `automatic-rename` and replaces `automatic-rename-format`
 globally. Windows you named yourself (`rename-window`, `new-window -n`) keep
 their name. Claude's binary is named after its version (e.g. `2.1.325`), which
-is what the default `@pane-notify-rename-claude-command` matches. Pi's process shows
-up as `pi` or as `node`, which is what the default
+is what the default `@pane-notify-rename-claude-command` matches. Pi's process
+shows up as `pi` or as `node`, which is what the default
 `@pane-notify-rename-pi-command` matches.
 
 The rename options are placed inside a tmux format, so a `,` and a `}` in their
@@ -320,10 +320,9 @@ With `osc777` and `osc99` the window name is sent as the title.
   notification permission, or Do Not Disturb / Focus is on.
 - **Nothing from Claude Code, Codex or opencode:** check that the agent is
   running inside tmux, and for Claude Code and Codex that `jq` is installed.
-  For Codex, check `/hooks` lists the
-  hooks as trusted. For opencode, check the link in
-  `~/.config/opencode/plugins/` resolves; a server started outside tmux and
-  reached with `opencode attach` cannot notify.
+  For Codex, check `/hooks` lists the hooks as trusted. For opencode, check the
+  link in `~/.config/opencode/plugins/` resolves; a server started outside tmux
+  and reached with `opencode attach` cannot notify.
 
 ## Development
 
@@ -333,8 +332,8 @@ tests/run.sh
 
 The tests start private tmux servers (`tmux -L`), so they never touch yours.
 They need zsh, jq and node for the shell, Claude Code and Codex hook, and
-opencode and Pi plugin sections, which are skipped otherwise. CI runs them on tmux 3.2a, 3.4 and the
-latest release, plus `shellcheck`.
+opencode plugin and Pi extension sections, which are skipped otherwise. CI runs
+them on tmux 3.2a, 3.4 and the latest release, plus `shellcheck`.
 
 ## License
 

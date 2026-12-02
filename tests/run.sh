@@ -740,7 +740,6 @@ shell_case() {
   expect "$desc" "$([ "$(T show -gqv @pane_notify_seq)" != "$seq_before" ] && echo notified || echo silent)" "$want"
 }
 
-
 section "bash hook: existing DEBUG trap"
 expect "an existing DEBUG trap is kept, after ours" \
   "$(TMUX=x TMUX_PANE=%0 bash --norc --noprofile -c "trap 'seen=\"a b\"' DEBUG; source '$ROOT/pane-notify.bash'; eval \"\$PROMPT_COMMAND\"; trap -p DEBUG" 2>/dev/null | tail -1)" \
