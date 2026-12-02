@@ -27,7 +27,8 @@
 #   @pane-notify-rename-placeholder           name while the session is unnamed (claude)
 #   @pane-notify-rename-max                   truncate the session title to N characters
 #                                             (0 = no limit)
-#   A comma outside #{...} in a rename option value must be written as #,
+#   In a rename option value, a comma or } outside #{...} must be written as
+#   #, or #} (e.g. a{2#} in a regex)
 
 get_opt() {
   local value

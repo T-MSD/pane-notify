@@ -261,6 +261,9 @@ rename_setup "@pane-notify-rename-max 3" "@pane-notify-rename-placeholder 'a#,b'
 title_is "max truncates the session title" $'\xe2\x9c\xb3 fix the login bug' fix
 title_is "#, in an option value is a comma" $'\xe2\x9c\xb3 Claude Code' 'a,b'
 
+rename_setup "@pane-notify-rename-command '^t{1#,2#}ail\$'"
+title_is "#, and #} in the command regex" $'\xe2\x9c\xb3 fix the login bug' 'fix the login bug'
+
 section "entries"
 setup
 notify a:0 process 0 12 visible
